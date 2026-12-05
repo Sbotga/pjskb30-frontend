@@ -177,10 +177,19 @@ export interface ProfileCard {
   trained_thumbnail: string | null
 }
 
+export interface FrameParts {
+  characters: number[]
+  default: number[]
+}
+
 export interface ProfileFrame {
   id: number
   name: string
+  description: string
+  group_id: number
+  group: string
   character_id: number | null
+  parts: FrameParts | null
 }
 
 export interface ProfileCatalog {
@@ -214,6 +223,7 @@ export interface ProfileRequest {
   name: string
   honors: readonly (HonorPick | null)[]
   frame: number | null
+  frameParts: readonly number[] | null
 }
 
 export interface GameProfile {
@@ -255,5 +265,45 @@ export function profileImageUrl(profile: ProfileRequest): string {
     if (honor) params.set(param, `${honor.key}:${honor.level}`)
   })
   if (profile.frame !== null) params.set('frame', String(profile.frame))
+  if (profile.frameParts) params.set('parts', profile.frameParts.join(','))
   return `${API_URL}/api/profile/image?${params}`
+}
+
+export function frameImageUrl(
+  region: Region,
+  frame: number,
+  parts: readonly number[] | null,
+): string {
+  const params = new URLSearchParams({ region })
+  if (parts) params.set('parts', parts.join(','))
+  return `${API_URL}/api/profile/frames/${frame}/image?${params}`
+}
+
+export function framePartImageUrl(
+  region: Region,
+  frame: number,
+  part: number,
+  character: number,
+  layer = false,
+): string {
+  const params = new URLSearchParams({ region, character: String(character) })
+  if (layer) params.set('layer', 'true')
+  return `${API_URL}/api/profile/frames/${frame}/parts/${part}/image?${params}`
+}
+
+export interface FramePartLayout {
+  width: number
+  height: number
+  boxes: [number, number, number, number][]
+}
+
+export async function fetchFramePartLayout(
+  region: Region,
+  frame: number,
+): Promise<FramePartLayout> {
+  const res = await fetch(
+    `${API_URL}/api/profile/frames/${frame}/parts?region=${region}`,
+  )
+  if (!res.ok) throw new Error(`Couldn't load the frame parts (${res.status})`)
+  return res.json()
 }

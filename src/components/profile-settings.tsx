@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useState } from 'react'
 import { CardPickerDialog } from '@/components/card-picker-dialog'
 import { type Choice, ChoiceGroup } from '@/components/choice-group'
+import { FramePickerDialog } from '@/components/frame-picker-dialog'
 import { GameProfileDialog } from '@/components/game-profile-dialog'
 import { HonorPicker } from '@/components/honor-picker'
 import { FilterField } from '@/components/list-toolbar'
@@ -16,17 +17,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { COMMENT_MAX_LINES, commentLineCount } from '@/draw/b30'
 import { useProfileCatalog } from '@/hooks/use-profile-catalog'
 import {
   fetchHonors,
+  frameImageUrl,
   type GameProfile,
   type HonorPick,
   type HonorSlot,
@@ -34,7 +29,7 @@ import {
   type ProfileCard,
   type Region,
 } from '@/lib/api'
-import { profileLevel } from '@/lib/profile'
+import { frameParts, profileLevel } from '@/lib/profile'
 import { cn } from '@/lib/utils'
 import {
   MASTER_RANKS,
@@ -59,7 +54,6 @@ const SLOTS: readonly { label: string; slot: HonorSlot }[] = [
   { label: 'Sub honor 1', slot: 'sub' },
   { label: 'Sub honor 2', slot: 'sub' },
 ]
-const NO_FRAME = 'none'
 
 function fitComment(text: string): string {
   let chars = Array.from(text).slice(0, PROFILE_COMMENT_LENGTH)
@@ -80,7 +74,9 @@ export function ProfileSettings({
   const { data, error } = useProfileCatalog(profile.region, !off)
   const card = data?.cards.find((c) => c.id === profile.card) ?? null
   const trained = profile.trained && (card?.trainable ?? false)
+  const frame = data?.frames.find((f) => f.id === profile.frame) ?? null
   const [pickingCard, setPickingCard] = useState(false)
+  const [pickingFrame, setPickingFrame] = useState(false)
   const [pickingHonor, setPickingHonor] = useState<number | null>(null)
   const [loadingGame, setLoadingGame] = useState(false)
 
@@ -236,29 +232,50 @@ export function ProfileSettings({
             : undefined
         }
       >
-        <Select
-          value={
-            data?.frames.some((f) => f.id === profile.frame)
-              ? String(profile.frame)
-              : NO_FRAME
-          }
-          disabled={off || !data?.frames.length}
-          onValueChange={(value) =>
-            setProfile({ frame: value === NO_FRAME ? null : Number(value) })
-          }
-        >
-          <SelectTrigger className='w-full' aria-label='Frame'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_FRAME}>No frame</SelectItem>
-            {data?.frames.map((frame) => (
-              <SelectItem key={frame.id} value={String(frame.id)}>
-                {frame.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className='flex items-center gap-2'>
+          {frame && (
+            <img
+              src={frameImageUrl(
+                profile.region,
+                frame.id,
+                frameParts(frame, profile.frameParts),
+              )}
+              alt=''
+              className={cn(
+                'h-10 w-auto shrink-0 object-contain',
+                off && 'opacity-50',
+              )}
+            />
+          )}
+          <span
+            title={frame?.description}
+            className={cn(
+              'min-w-0 flex-1 truncate text-sm',
+              (off || !frame) && 'text-muted-foreground',
+            )}
+          >
+            {frame?.name ?? 'None'}
+          </span>
+          {frame && (
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              aria-label='Clear frame'
+              disabled={off}
+              onClick={() => setProfile({ frame: null, frameParts: null })}
+            >
+              <X />
+            </Button>
+          )}
+          <Button
+            variant='outline'
+            size='sm'
+            disabled={off || !data?.frames.length}
+            onClick={() => setPickingFrame(true)}
+          >
+            Choose
+          </Button>
+        </div>
       </FilterField>
       <FilterField
         label='Comment'
@@ -309,6 +326,17 @@ export function ProfileSettings({
         onRegionChange={(region) => setProfile({ region })}
         selected={profile.card}
         onPick={pickCard}
+      />
+      <FramePickerDialog
+        open={pickingFrame}
+        onOpenChange={setPickingFrame}
+        region={profile.region}
+        onRegionChange={(region) => setProfile({ region })}
+        selected={profile.frame}
+        selectedParts={profile.frameParts}
+        onPick={(next, parts) =>
+          setProfile({ frame: next.id, frameParts: parts })
+        }
       />
       <Dialog
         open={picking !== null}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useProfileCatalog } from '@/hooks/use-profile-catalog'
 import { profileImageUrl } from '@/lib/api'
-import { profileLevel } from '@/lib/profile'
+import { frameParts, profileLevel } from '@/lib/profile'
 import type { ProfileOptions } from '@/stores/image-options'
 
 const SETTLE_MS = 400
@@ -22,9 +22,7 @@ export function useProfileImage(
 ): HTMLImageElement | null {
   const { data } = useProfileCatalog(profile.region, on)
   const card = data?.cards.find((c) => c.id === profile.card)
-  const frame = data?.frames.some((f) => f.id === profile.frame)
-    ? profile.frame
-    : null
+  const frame = data?.frames.find((f) => f.id === profile.frame) ?? null
   const url = useMemo(
     () =>
       on && card
@@ -36,7 +34,8 @@ export function useProfileImage(
             masterRank: profile.masterRank,
             name: profile.name.trim(),
             honors: profile.honors,
-            frame,
+            frame: frame?.id ?? null,
+            frameParts: frame && frameParts(frame, profile.frameParts),
           })
         : null,
     [on, card, frame, profile],

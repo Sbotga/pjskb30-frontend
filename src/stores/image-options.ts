@@ -105,6 +105,7 @@ export interface ProfileOptions {
   name: string
   honors: readonly [HonorPick | null, HonorPick | null, HonorPick | null]
   frame: number | null
+  frameParts: readonly number[] | null
   comment: string
 }
 
@@ -226,6 +227,7 @@ const DEFAULTS: ImageOptions = {
     name: '',
     honors: [null, null, null],
     frame: null,
+    frameParts: null,
     comment: '',
   },
 }
@@ -279,6 +281,14 @@ export const useImageOptions = create<ImageOptionsState>()(
         reset,
         ...options
       }) => options,
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<ImageOptions> | undefined
+        return {
+          ...current,
+          ...saved,
+          profile: { ...current.profile, ...saved?.profile },
+        }
+      },
     },
   ),
 )
