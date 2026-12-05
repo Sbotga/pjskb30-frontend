@@ -69,10 +69,14 @@ function fitComment(text: string): string {
   return chars.join('')
 }
 
-export function ProfileSettings() {
+export function ProfileSettings({
+  standalone = false,
+}: {
+  standalone?: boolean
+}) {
   const profile = useImageOptions((s) => s.profile)
   const setProfile = useImageOptions((s) => s.setProfile)
-  const off = profile.side === 'none'
+  const off = !standalone && profile.side === 'none'
   const { data, error } = useProfileCatalog(profile.region, !off)
   const card = data?.cards.find((c) => c.id === profile.card) ?? null
   const trained = profile.trained && (card?.trainable ?? false)
@@ -118,170 +122,180 @@ export function ProfileSettings() {
   const commentLength = Array.from(profile.comment).length
   const commentLines = commentLineCount(profile.comment)
 
-  return (
-    <div className='grid gap-2'>
+  const fields = (
+    <>
       <ChoiceGroup
-        label='Profile'
-        description='Add a coop-style profile image.'
-        value={profile.side}
-        choices={SIDES}
-        onChange={(side) => setProfile({ side })}
+        label='Server'
+        disabled={off}
+        value={profile.region}
+        choices={SERVERS}
+        onChange={(region) => setProfile({ region })}
       />
       <Nested>
-        <ChoiceGroup
-          label='Server'
+        <Button
+          variant='outline'
+          size='sm'
           disabled={off}
-          value={profile.region}
-          choices={SERVERS}
-          onChange={(region) => setProfile({ region })}
-        />
-        <Nested>
+          onClick={() => setLoadingGame(true)}
+          className='justify-self-start'
+        >
+          From Game ID
+        </Button>
+      </Nested>
+      <FilterField label='Card' description={cardNote}>
+        <div className='flex items-center gap-2'>
+          {card && (
+            <img
+              src={
+                trained
+                  ? (card.trained_thumbnail ?? card.thumbnail)
+                  : card.thumbnail
+              }
+              alt=''
+              className={cn(
+                'size-10 rounded-md object-cover',
+                off && 'opacity-50',
+              )}
+            />
+          )}
+          <span
+            className={cn(
+              'min-w-0 flex-1 truncate text-sm',
+              (off || !card) && 'text-muted-foreground',
+            )}
+          >
+            {card?.name ?? 'None'}
+          </span>
           <Button
             variant='outline'
             size='sm'
             disabled={off}
-            onClick={() => setLoadingGame(true)}
-            className='justify-self-start'
+            onClick={() => setPickingCard(true)}
           >
-            From Game ID
+            Choose
           </Button>
-        </Nested>
-        <FilterField label='Card' description={cardNote}>
-          <div className='flex items-center gap-2'>
-            {card && (
-              <img
-                src={
-                  trained
-                    ? (card.trained_thumbnail ?? card.thumbnail)
-                    : card.thumbnail
-                }
-                alt=''
-                className={cn(
-                  'size-10 rounded-md object-cover',
-                  off && 'opacity-50',
-                )}
-              />
-            )}
-            <span
-              className={cn(
-                'min-w-0 flex-1 truncate text-sm',
-                (off || !card) && 'text-muted-foreground',
-              )}
-            >
-              {card?.name ?? 'None'}
-            </span>
-            <Button
-              variant='outline'
-              size='sm'
+        </div>
+      </FilterField>
+      <LabelledSwitch
+        label='Trained'
+        disabled={off || !card?.trainable}
+        checked={trained}
+        onChange={(on) => setProfile({ trained: on })}
+      />
+      <SliderField
+        label='Level'
+        disabled={off || !card}
+        value={card ? profileLevel(card, profile.level) : 1}
+        min={1}
+        max={card?.max_level ?? 1}
+        step={1}
+        format={String}
+        onChange={(level) => setProfile({ level })}
+      />
+      <SliderField
+        label='Master rank'
+        disabled={off || !card}
+        value={profile.masterRank}
+        min={0}
+        max={MASTER_RANKS}
+        step={1}
+        format={String}
+        onChange={(masterRank) => setProfile({ masterRank })}
+      />
+      <FilterField label='Name'>
+        <Input
+          aria-label='Player name'
+          value={profile.name}
+          maxLength={PROFILE_NAME_LENGTH}
+          disabled={off}
+          placeholder='Player name'
+          onChange={(event) => setProfile({ name: event.target.value })}
+        />
+      </FilterField>
+      <FilterField label='Honors'>
+        <div className='grid gap-2'>
+          {SLOTS.map(({ label, slot }, index) => (
+            <HonorSlotRow
+              key={label}
+              label={label}
+              slot={slot}
+              profile={profile}
+              pick={profile.honors[index]}
               disabled={off}
-              onClick={() => setPickingCard(true)}
-            >
-              Choose
-            </Button>
-          </div>
-        </FilterField>
-        <LabelledSwitch
-          label='Trained'
-          disabled={off || !card?.trainable}
-          checked={trained}
-          onChange={(on) => setProfile({ trained: on })}
-        />
-        <SliderField
-          label='Level'
-          disabled={off || !card}
-          value={card ? profileLevel(card, profile.level) : 1}
-          min={1}
-          max={card?.max_level ?? 1}
-          step={1}
-          format={String}
-          onChange={(level) => setProfile({ level })}
-        />
-        <SliderField
-          label='Master rank'
-          disabled={off || !card}
-          value={profile.masterRank}
-          min={0}
-          max={MASTER_RANKS}
-          step={1}
-          format={String}
-          onChange={(masterRank) => setProfile({ masterRank })}
-        />
-        <FilterField label='Name'>
-          <Input
-            aria-label='Player name'
-            value={profile.name}
-            maxLength={PROFILE_NAME_LENGTH}
-            disabled={off}
-            placeholder='Player name'
-            onChange={(event) => setProfile({ name: event.target.value })}
-          />
-        </FilterField>
-        <FilterField label='Honors'>
-          <div className='grid gap-2'>
-            {SLOTS.map(({ label, slot }, index) => (
-              <HonorSlotRow
-                key={label}
-                label={label}
-                slot={slot}
-                profile={profile}
-                pick={profile.honors[index]}
-                disabled={off}
-                onChoose={() => setPickingHonor(index)}
-                onRemove={() => setHonor(index, null)}
-              />
-            ))}
-          </div>
-        </FilterField>
-        <FilterField
-          label='Frame'
-          description={
-            data && data.frames.length === 0
-              ? `No player frames on the ${profile.region.toUpperCase()} server yet.`
-              : undefined
+              onChoose={() => setPickingHonor(index)}
+              onRemove={() => setHonor(index, null)}
+            />
+          ))}
+        </div>
+      </FilterField>
+      <FilterField
+        label='Frame'
+        description={
+          data && data.frames.length === 0
+            ? `No player frames on the ${profile.region.toUpperCase()} server yet.`
+            : undefined
+        }
+      >
+        <Select
+          value={
+            data?.frames.some((f) => f.id === profile.frame)
+              ? String(profile.frame)
+              : NO_FRAME
+          }
+          disabled={off || !data?.frames.length}
+          onValueChange={(value) =>
+            setProfile({ frame: value === NO_FRAME ? null : Number(value) })
           }
         >
-          <Select
-            value={
-              data?.frames.some((f) => f.id === profile.frame)
-                ? String(profile.frame)
-                : NO_FRAME
-            }
-            disabled={off || !data?.frames.length}
-            onValueChange={(value) =>
-              setProfile({ frame: value === NO_FRAME ? null : Number(value) })
-            }
-          >
-            <SelectTrigger className='w-full' aria-label='Frame'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_FRAME}>No frame</SelectItem>
-              {data?.frames.map((frame) => (
-                <SelectItem key={frame.id} value={String(frame.id)}>
-                  {frame.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FilterField>
-        <FilterField
-          label='Comment'
-          description={`Shown under profile, leave empty for none. ${commentLength}/${PROFILE_COMMENT_LENGTH} characters, ${commentLines}/${COMMENT_MAX_LINES} lines.`}
-        >
-          <textarea
-            aria-label='Comment'
-            value={profile.comment}
-            maxLength={PROFILE_COMMENT_LENGTH}
-            disabled={off}
-            rows={COMMENT_MAX_LINES}
-            placeholder='Comment'
-            onChange={(event) =>
-              setProfile({ comment: fitComment(event.target.value) })
-            }
-            className='w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-2.5 py-1.5 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30'
+          <SelectTrigger className='w-full' aria-label='Frame'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NO_FRAME}>No frame</SelectItem>
+            {data?.frames.map((frame) => (
+              <SelectItem key={frame.id} value={String(frame.id)}>
+                {frame.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FilterField>
+      <FilterField
+        label='Comment'
+        description={`Shown under profile, leave empty for none. ${commentLength}/${PROFILE_COMMENT_LENGTH} characters, ${commentLines}/${COMMENT_MAX_LINES} lines.`}
+      >
+        <textarea
+          aria-label='Comment'
+          value={profile.comment}
+          maxLength={PROFILE_COMMENT_LENGTH}
+          disabled={off}
+          rows={COMMENT_MAX_LINES}
+          placeholder='Comment'
+          onChange={(event) =>
+            setProfile({ comment: fitComment(event.target.value) })
+          }
+          className='w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-2.5 py-1.5 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30'
+        />
+      </FilterField>
+    </>
+  )
+
+  return (
+    <div className='grid gap-2'>
+      {standalone ? (
+        fields
+      ) : (
+        <>
+          <ChoiceGroup
+            label='Profile'
+            description='Add a coop-style profile image.'
+            value={profile.side}
+            choices={SIDES}
+            onChange={(side) => setProfile({ side })}
           />
-        </FilterField>
-      </Nested>
+          <Nested>{fields}</Nested>
+        </>
+      )}
       <GameProfileDialog
         open={loadingGame}
         onOpenChange={setLoadingGame}

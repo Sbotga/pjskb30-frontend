@@ -87,6 +87,23 @@ export interface ProfileDrawing {
   comment: string
 }
 
+export type ProfileContent = Pick<ProfileDrawing, 'image' | 'comment'>
+
+interface ProfileBlock extends ProfileContent {
+  lines: string[]
+  width: number
+  height: number
+  commentHeight: number
+}
+
+export interface ProfileImageOptions {
+  profile: ProfileContent
+  theme: ImageTheme
+  background: BackgroundOptions
+  backgroundImage: HTMLImageElement | null
+  dateFormat: DateFormat
+}
+
 export interface DrawOptions {
   b30: B30
   images: ReadonlyMap<string, CanvasImageSource>
@@ -128,10 +145,13 @@ export interface RatingLayout {
   width: number
 }
 
-export interface ImageLayout {
+export interface DrawnImage {
   scale: number
   width: number
   height: number
+}
+
+export interface ImageLayout extends DrawnImage {
   columns: number
   rows: number
   cards: CardLayout[]
@@ -157,6 +177,17 @@ const LATIN_SAMPLE = `${String.fromCharCode(
   ...Array.from({ length: 95 }, (_, i) => i + 32),
 )}…·×–♪`
 
+const latinFontRequests = (): FontRequest[] =>
+  [600, 700, 800].map((weight) => ({
+    font: font(weight, 16),
+    text: LATIN_SAMPLE,
+  }))
+
+const commentFontRequests = (comment: string): FontRequest[] =>
+  comment.trim()
+    ? [{ font: font(600, COMMENT_SIZE, scriptOf(comment)), text: comment }]
+    : []
+
 export function canvasFontRequests(
   b30: B30,
   gameTitle: GameTitle,
@@ -164,25 +195,28 @@ export function canvasFontRequests(
   titleLanguage: TitleLanguage,
   comment: string,
 ): FontRequest[] {
-  const requests = [600, 700, 800].map((weight) => ({
-    font: font(weight, 16),
-    text: LATIN_SAMPLE,
-  }))
   const texts = [
     GAME_TITLES[gameTitle],
     formatDate(new Date(), dateFormat),
     ...b30.entries.map(({ chart }) => chartTitle(chart, titleLanguage)),
   ]
-  for (const text of texts) {
-    requests.push({ font: font(700, 20, scriptOf(text)), text })
-  }
-  if (comment.trim()) {
-    requests.push({
-      font: font(600, COMMENT_SIZE, scriptOf(comment)),
-      text: comment,
-    })
-  }
-  return requests
+  return [
+    ...latinFontRequests(),
+    ...texts.map((text) => ({ font: font(700, 20, scriptOf(text)), text })),
+    ...commentFontRequests(comment),
+  ]
+}
+
+export function profileFontRequests(
+  dateFormat: DateFormat,
+  comment: string,
+): FontRequest[] {
+  const date = formatDate(new Date(), dateFormat)
+  return [
+    ...latinFontRequests(),
+    { font: font(600, 24, scriptOf(date)), text: date },
+    ...commentFontRequests(comment),
+  ]
 }
 
 function wrapComment(ctx: CanvasRenderingContext2D, comment: string): string[] {
@@ -259,6 +293,96 @@ function drawComment(
       baseline + i * COMMENT_LINE,
     )
   })
+}
+
+function measureProfile(
+  ctx: CanvasRenderingContext2D,
+  { image, comment }: ProfileContent,
+): ProfileBlock {
+  const lines = commentLines(ctx, comment)
+  const commentHeight = lines.length
+    ? COMMENT_PAD * 2 +
+      lines.length * COMMENT_LINE -
+      (COMMENT_LINE - COMMENT_SIZE)
+    : 0
+  return {
+    image,
+    comment,
+    lines,
+    commentHeight,
+    width: image.naturalWidth,
+    height:
+      image.naturalHeight + (commentHeight ? COMMENT_GAP + commentHeight : 0),
+  }
+}
+
+function drawProfileBlock(
+  ctx: CanvasRenderingContext2D,
+  palette: Palette,
+  frost: HTMLCanvasElement | null,
+  block: ProfileBlock,
+  x: number,
+  y: number,
+): void {
+  const imageHeight = block.image.naturalHeight
+  ctx.drawImage(block.image, x, y, block.width, imageHeight)
+  if (!block.commentHeight) return
+  drawComment(ctx, palette, frost, block.lines, block.comment, {
+    x,
+    y: y + imageHeight + COMMENT_GAP,
+    w: block.width,
+    h: block.commentHeight,
+  })
+}
+
+function prepareCanvas(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  scale: number,
+): void {
+  const pixelWidth = Math.round(width * scale)
+  const pixelHeight = Math.round(height * scale)
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight
+  ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  ctx.imageSmoothingQuality = 'high'
+}
+
+const SITE_NAME = 'pjskb30.app'
+const FOOTER_SIZE = 24
+const FOOTER_GAP = 32
+
+function footerWidth(
+  ctx: CanvasRenderingContext2D,
+  dateFormat: DateFormat,
+): number {
+  ctx.font = font(600, FOOTER_SIZE)
+  const site = ctx.measureText(SITE_NAME).width
+  const date = formatDate(new Date(), dateFormat)
+  ctx.font = font(600, FOOTER_SIZE, scriptOf(date))
+  return site + FOOTER_GAP + ctx.measureText(date).width
+}
+
+function drawFooter(
+  ctx: CanvasRenderingContext2D,
+  palette: Palette,
+  background: BackgroundOptions,
+  dateFormat: DateFormat,
+  width: number,
+  height: number,
+): void {
+  const halo = haloFor(palette, background)
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = palette.muted
+  ctx.font = font(600, FOOTER_SIZE)
+  ctx.textAlign = 'left'
+  haloText(ctx, halo, SITE_NAME, PAD, height - 27, 6)
+  const date = formatDate(new Date(), dateFormat)
+  ctx.font = font(600, FOOTER_SIZE, scriptOf(date))
+  ctx.textAlign = 'right'
+  haloText(ctx, halo, date, width - PAD, height - 27, 6)
 }
 
 function drawBackground(
@@ -1012,27 +1136,13 @@ export function drawB30(
   const gridLeft = gridArea + (width - PAD * 2 - column - gridWidth) / 2
   const top = PAD + 120
 
-  const profileWidth = profile?.image.naturalWidth ?? 0
-  const profileHeight = profile?.image.naturalHeight ?? 0
-  const lines = profile ? commentLines(ctx, profile.comment) : []
-  const commentHeight = lines.length
-    ? COMMENT_PAD * 2 +
-      lines.length * COMMENT_LINE -
-      (COMMENT_LINE - COMMENT_SIZE)
-    : 0
-  const blockHeight =
-    profileHeight + (commentHeight ? COMMENT_GAP + commentHeight : 0)
+  const block = profile ? measureProfile(ctx, profile) : null
+  const blockHeight = block?.height ?? 0
   const area = Math.max(gridHeight, blockHeight)
   const gridTop = top + (area - gridHeight) / 2
   const height = top + area + FOOTER
 
-  const pixelWidth = Math.round(width * scale)
-  const pixelHeight = Math.round(height * scale)
-  if (canvas.width !== pixelWidth) canvas.width = pixelWidth
-  if (canvas.height !== pixelHeight) canvas.height = pixelHeight
-  ctx.setTransform(scale, 0, 0, scale, 0, 0)
-  ctx.imageSmoothingQuality = 'high'
-
+  prepareCanvas(canvas, ctx, width, height, scale)
   drawBackground(
     ctx,
     width,
@@ -1044,24 +1154,21 @@ export function drawB30(
   const frost =
     options.background.kind === 'image' &&
     draw.backgroundImage &&
-    (options.cardStyle === 'detailed' || commentHeight > 0)
+    (options.cardStyle === 'detailed' || (block?.commentHeight ?? 0) > 0)
       ? frostLayer(ctx)
       : null
   const rating = drawHeader(ctx, palette, draw, width)
-  if (profile) {
+  if (profile && block) {
     const columnLeft =
       profile.side === 'left' ? PAD : width - PAD - PROFILE_COLUMN
-    const x = columnLeft + (PROFILE_COLUMN - profileWidth) / 2
-    const y = top + (area - blockHeight) / 2
-    ctx.drawImage(profile.image, x, y, profileWidth, profileHeight)
-    if (commentHeight) {
-      drawComment(ctx, palette, frost, lines, profile.comment, {
-        x,
-        y: y + profileHeight + COMMENT_GAP,
-        w: profileWidth,
-        h: commentHeight,
-      })
-    }
+    drawProfileBlock(
+      ctx,
+      palette,
+      frost,
+      block,
+      columnLeft + (PROFILE_COLUMN - block.width) / 2,
+      top + (area - blockHeight) / 2,
+    )
   }
 
   const card: CardContext = {
@@ -1101,15 +1208,46 @@ export function drawB30(
     })
   }
 
-  const halo = haloFor(palette, options.background)
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = palette.muted
-  ctx.font = font(600, 24)
-  ctx.textAlign = 'left'
-  haloText(ctx, halo, 'pjskb30.app', PAD, height - 27, 6)
-  const date = formatDate(new Date(), options.dateFormat)
-  ctx.font = font(600, 24, scriptOf(date))
-  ctx.textAlign = 'right'
-  haloText(ctx, halo, date, width - PAD, height - 27, 6)
+  drawFooter(
+    ctx,
+    palette,
+    options.background,
+    options.dateFormat,
+    width,
+    height,
+  )
   return { scale, width, height, columns, rows, cards, rating }
+}
+
+export function drawProfile(
+  canvas: HTMLCanvasElement,
+  draw: ProfileImageOptions,
+  scale = SCALE,
+): DrawnImage | null {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  const palette = PALETTES[draw.theme]
+  const block = measureProfile(ctx, draw.profile)
+  const width =
+    Math.max(block.width, footerWidth(ctx, draw.dateFormat)) + PAD * 2
+  const height = PAD + block.height + FOOTER
+
+  prepareCanvas(canvas, ctx, width, height, scale)
+  drawBackground(
+    ctx,
+    width,
+    height,
+    palette,
+    draw.background,
+    draw.backgroundImage,
+  )
+  const frost =
+    draw.background.kind === 'image' &&
+    draw.backgroundImage &&
+    block.commentHeight > 0
+      ? frostLayer(ctx)
+      : null
+  drawProfileBlock(ctx, palette, frost, block, (width - block.width) / 2, PAD)
+  drawFooter(ctx, palette, draw.background, draw.dateFormat, width, height)
+  return { scale, width, height }
 }

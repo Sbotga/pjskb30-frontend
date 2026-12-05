@@ -6,7 +6,9 @@ Due to using closed-source libraries for certain image generations, the backend 
 Powered by sbuga.com data
 
 ## Contributing
+
 feel free to open issues and/or pull requests. you can use issues to request new features (although no guarantees it will be accepted).
 
 ## License
+
 pjskb30-frontend is licensed under GPL-3.0 and any forks or copies distributed must be open source.

@@ -13,6 +13,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useCompactLayout } from '@/hooks/use-compact-layout'
+import type { Page } from '@/lib/pages'
 import {
   type Layout,
   type SiteTheme,
@@ -36,9 +37,8 @@ const SITE_THEMES: readonly Choice<SiteTheme>[] = [
   { value: 'dark', label: 'Dark' },
 ]
 
-export function SettingsMenu() {
+export function SettingsMenu({ page }: { page: Page }) {
   const settings = useSettings()
-
   const compact = useCompactLayout()
   return (
     <Popover>
@@ -52,24 +52,28 @@ export function SettingsMenu() {
         collisionPadding={8}
         className='grid w-80 max-w-[calc(100vw-1rem)] gap-4'
       >
-        <ChoiceGroup
-          label='Layout'
-          description={
-            compact
-              ? 'This setting is only useful on larger screens.'
-              : undefined
-          }
-          disabled={compact}
-          value={settings.layout}
-          choices={LAYOUTS}
-          onChange={(layout) => settings.update({ layout })}
-        />
-        <ChoiceGroup
-          label='Song titles'
-          value={settings.titleLanguage}
-          choices={TITLE_LANGUAGES}
-          onChange={(titleLanguage) => settings.update({ titleLanguage })}
-        />
+        {page === 'b30' && (
+          <>
+            <ChoiceGroup
+              label='Layout'
+              description={
+                compact
+                  ? 'This setting is only useful on larger screens.'
+                  : undefined
+              }
+              disabled={compact}
+              value={settings.layout}
+              choices={LAYOUTS}
+              onChange={(layout) => settings.update({ layout })}
+            />
+            <ChoiceGroup
+              label='Song titles'
+              value={settings.titleLanguage}
+              choices={TITLE_LANGUAGES}
+              onChange={(titleLanguage) => settings.update({ titleLanguage })}
+            />
+          </>
+        )}
         <ChoiceGroup
           label='Site theme'
           value={settings.siteTheme}

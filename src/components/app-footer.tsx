@@ -1,5 +1,5 @@
 import { ExternalLink, Heart } from 'lucide-react'
-import { CustomConstantsDialog } from '@/components/custom-constants-dialog'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -9,7 +9,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import type { Chart } from '@/lib/api'
 
 interface Credit {
   name: string
@@ -35,15 +34,11 @@ function GithubIcon() {
   )
 }
 
-export function AppFooter({
-  official,
-}: {
-  official: readonly Chart[] | undefined
-}) {
+export function AppFooter({ children }: { children?: ReactNode }) {
   return (
-    <footer className='flex h-9 shrink-0 items-center justify-between border-t px-3'>
-      <CustomConstantsDialog official={official} />
-      <div className='flex items-center gap-1'>
+    <footer className='flex h-9 shrink-0 items-center gap-1 border-t px-3'>
+      {children}
+      <div className='ml-auto flex items-center gap-1'>
         <Dialog>
           <DialogTrigger asChild>
             <Button

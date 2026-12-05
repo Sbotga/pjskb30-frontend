@@ -18,8 +18,8 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
 
 export function useProfileImage(
   profile: ProfileOptions,
+  on = profile.side !== 'none',
 ): HTMLImageElement | null {
-  const on = profile.side !== 'none'
   const { data } = useProfileCatalog(profile.region, on)
   const card = data?.cards.find((c) => c.id === profile.card)
   const frame = data?.frames.some((f) => f.id === profile.frame)

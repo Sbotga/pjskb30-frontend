@@ -33,7 +33,7 @@ interface InsertImageDialogProps {
   onOpenChange: (open: boolean) => void
   imageWidth: number
   imageHeight: number
-  count: number
+  subject: string
 }
 
 export function InsertImageDialog({
@@ -41,7 +41,7 @@ export function InsertImageDialog({
   onOpenChange,
   imageWidth,
   imageHeight,
-  count,
+  subject,
 }: InsertImageDialogProps) {
   const add = useStickers((s) => s.add)
   const region = useStickers((s) => s.region)
@@ -104,7 +104,7 @@ export function InsertImageDialog({
         <DialogHeader>
           <DialogTitle>Insert image</DialogTitle>
           <DialogDescription>
-            Insert an image to your b{count}.
+            Insert an image to your {subject}.
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue='stamps' className='min-w-0'>

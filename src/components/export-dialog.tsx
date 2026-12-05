@@ -41,6 +41,7 @@ interface ExportDialogProps {
   imageWidth: number
   imageHeight: number
   ready: boolean
+  animated: boolean
   filename: string
   render: RenderExport
 }
@@ -51,12 +52,12 @@ export function ExportDialog({
   imageWidth,
   imageHeight,
   ready,
+  animated,
   filename,
   render,
 }: ExportDialogProps) {
   const format = useImageOptions((s) => s.format)
   const quality = useImageOptions((s) => s.quality)
-  const animated = useImageOptions((s) => s.animated)
   const update = useImageOptions((s) => s.update)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
