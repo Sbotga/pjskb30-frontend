@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "start": "bun server.ts",
     "lint": "biome check",
     "format": "biome check --write"
   },
