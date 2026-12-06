@@ -36,7 +36,7 @@ const SELECTION_OPTIONS: readonly SegmentedOption<SelectionFilter>[] = [
   { value: 'non-ap', label: 'Non-AP' },
 ]
 
-const SERVER_LABELS: Record<Region, string> = { en: 'EN', jp: 'JP' }
+const SERVER_LABELS: Record<Region, string> = { en: 'EN', jp: 'JP', cn: 'CN', tw: 'TW', kr: 'KR' }
 
 interface ServerCheckboxesProps {
   value: readonly Region[]

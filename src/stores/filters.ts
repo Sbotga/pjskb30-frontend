@@ -26,7 +26,7 @@ interface Sort {
   sortDir: SortDir
 }
 
-export const SERVERS: readonly Region[] = ['en', 'jp']
+export const SERVERS: readonly Region[] = ['en', 'jp', 'cn', 'tw', 'kr']
 
 const FILTER_DEFAULTS: Filters = {
   difficulty: 'all',

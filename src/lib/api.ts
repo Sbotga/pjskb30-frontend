@@ -41,7 +41,7 @@ export async function fetchUnratedCharts(): Promise<UnratedChartList> {
   return res.json()
 }
 
-export type Region = 'en' | 'jp'
+export type Region = 'en' | 'jp' | 'cn' | 'tw' | 'kr'
 
 export type StampCategory = 'character' | 'other' | 'text'
 
