@@ -358,8 +358,8 @@ export function ProfileSettings({
               slot={picking.slot}
               action='Use'
               busy={false}
-              onPick={({ key, level }) => {
-                setHonor(pickingHonor, { key, level })
+              onPick={({ key, level, badgeLevel }) => {
+                setHonor(pickingHonor, { key, level, badgeLevel })
                 setPickingHonor(null)
               }}
             />
@@ -416,7 +416,13 @@ function HonorSlotRow({
             </p>
           ) : (
             <img
-              src={honorImageUrl(profile.region, pick.key, pick.level, slot)}
+              src={honorImageUrl(
+                profile.region,
+                pick.key,
+                pick.level,
+                slot,
+                pick.badgeLevel,
+              )}
               alt={honor ? honor.name : label}
               title={honor ? honor.name : undefined}
               className={cn(

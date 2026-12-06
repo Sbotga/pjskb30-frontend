@@ -3,6 +3,7 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import {
   PickerMessage,
   SearchField,
+  INSERT_SERVERS,
   ServerSwitch,
 } from '@/components/picker-toolbar'
 import {
@@ -68,6 +69,7 @@ export function StampPicker({ busy, onPick }: StampPickerProps) {
       <div className='flex flex-wrap items-center gap-2'>
         <ServerSwitch
           value={region}
+          options={INSERT_SERVERS}
           onChange={(next) => {
             setRegion(next)
             setCharacter(ALL)

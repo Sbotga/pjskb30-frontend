@@ -3,6 +3,7 @@ import { CustomImagePicker } from '@/components/custom-image-picker'
 import { DecalPicker } from '@/components/decal-picker'
 import { HonorPicker } from '@/components/honor-picker'
 import { ImageDropzone } from '@/components/image-dropzone'
+import { INSERT_SERVERS } from '@/components/picker-toolbar'
 import { StampPicker } from '@/components/stamp-picker'
 import {
   Dialog,
@@ -139,6 +140,7 @@ export function InsertImageDialog({
             <HonorPicker
               region={region}
               onRegionChange={setRegion}
+              serverOptions={INSERT_SERVERS}
               busy={busy}
               onPick={({ url }) => pickUrl(url, "Couldn't load that honor")}
             />

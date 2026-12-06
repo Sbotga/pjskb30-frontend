@@ -155,8 +155,9 @@ export const honorImageUrl = (
   key: string,
   level: number,
   slot: HonorSlot = 'main',
+  badgeLevel?: number,
 ): string =>
-  `${API_URL}/api/honors/${key}/image?region=${region}&level=${level}${slot === 'sub' ? '&slot=sub' : ''}`
+  `${API_URL}/api/honors/${key}/image?region=${region}&level=${level}${slot === 'sub' ? '&slot=sub' : ''}${badgeLevel != null ? `&badge_level=${badgeLevel}` : ''}`
 
 export type CardRarity =
   | 'rarity_1'
@@ -212,6 +213,9 @@ export async function fetchProfileCatalog(
 export interface HonorPick {
   key: string
   level: number
+  // live-master ("Show Master") honors only: the claimed level (stars + tier) when it is
+  // unsynced from the clear count. Omitted/undefined means the level follows the count.
+  badgeLevel?: number
 }
 
 export interface ProfileRequest {
@@ -262,7 +266,13 @@ export function profileImageUrl(profile: ProfileRequest): string {
   if (profile.name) params.set('name', profile.name)
   HONOR_PARAMS.forEach((param, i) => {
     const honor = profile.honors[i]
-    if (honor) params.set(param, `${honor.key}:${honor.level}`)
+    if (honor)
+      params.set(
+        param,
+        honor.badgeLevel != null
+          ? `${honor.key}:${honor.level}:${honor.badgeLevel}`
+          : `${honor.key}:${honor.level}`,
+      )
   })
   if (profile.frame !== null) params.set('frame', String(profile.frame))
   if (profile.frameParts) params.set('parts', profile.frameParts.join(','))

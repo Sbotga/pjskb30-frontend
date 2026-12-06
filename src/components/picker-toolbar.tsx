@@ -9,17 +9,27 @@ const SERVERS: readonly SegmentedOption<Region>[] = [
   { value: 'jp', label: 'JP' },
 ]
 
+export const INSERT_SERVERS: readonly SegmentedOption<Region>[] = [
+  { value: 'en', label: 'EN' },
+  { value: 'jp', label: 'JP' },
+  { value: 'cn', label: 'CN' },
+  { value: 'tw', label: 'TW' },
+  { value: 'kr', label: 'KR' },
+]
+
 export function ServerSwitch({
   value,
   onChange,
+  options = SERVERS,
 }: {
   value: Region
   onChange: (region: Region) => void
+  options?: readonly SegmentedOption<Region>[]
 }) {
   return (
     <Segmented
       value={value}
-      options={SERVERS}
+      options={options}
       onChange={onChange}
       ariaLabel='Server'
     />

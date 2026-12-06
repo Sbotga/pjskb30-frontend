@@ -8,12 +8,15 @@ import {
   useRef,
   useState,
 } from 'react'
+import type { SegmentedOption } from '@/components/segmented'
 import {
   PickerMessage,
   SearchField,
   ServerSwitch,
 } from '@/components/picker-toolbar'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -71,6 +74,11 @@ const KINDS: readonly { value: HonorKind; label: string }[] = [
   { value: 'bonds', label: 'Bonds' },
 ]
 const PREVIEW_DELAY = 200
+const LIVE_MASTER_COUNT_CAP = 9999
+
+// mirrors the backend: a live-master honor's level follows from its clear count
+const levelForCount = (count: number, maxLevel: number): number =>
+  count < 10 ? 1 : Math.min(maxLevel, Math.floor(count / 10) + 1)
 
 export interface PickedHonor extends HonorPick {
   url: string
@@ -79,6 +87,7 @@ export interface PickedHonor extends HonorPick {
 interface HonorPickerProps {
   region: Region
   onRegionChange?: (region: Region) => void
+  serverOptions?: readonly SegmentedOption<Region>[]
   slot?: HonorSlot
   action?: string
   busy: boolean
@@ -88,6 +97,7 @@ interface HonorPickerProps {
 export function HonorPicker({
   region,
   onRegionChange,
+  serverOptions,
   slot = 'main',
   action = 'Insert',
   busy,
@@ -154,6 +164,7 @@ export function HonorPicker({
           {onRegionChange && (
             <ServerSwitch
               value={region}
+              options={serverOptions}
               onChange={(next) => {
                 onRegionChange(next)
                 setKind(ALL)
@@ -320,22 +331,44 @@ function HonorEditor({
   onPick,
 }: HonorEditorProps) {
   const liveMaster = honor.min_count != null && honor.max_count != null
-  const min = liveMaster ? (honor.min_count as number) : 1
-  const max = liveMaster ? (honor.max_count as number) : honor.levels
-  const [value, setValue] = useState(liveMaster ? max : 1)
-  const [shownValue, setShownValue] = useState(value)
+  const minValue = liveMaster ? (honor.min_count as number) : 1
+  const maxValue = liveMaster ? LIVE_MASTER_COUNT_CAP : honor.levels
+  // value is a clear count for live-master honors, otherwise the level
+  const [value, setValue] = useState(liveMaster ? (honor.max_count as number) : 1)
+  const [countText, setCountText] = useState(String(value))
+  const [sync, setSync] = useState(true)
+  const [badge, setBadge] = useState(() =>
+    liveMaster ? levelForCount(honor.max_count as number, honor.levels) : 1,
+  )
   const [loaded, setLoaded] = useState<string | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
-  const url = honorImageUrl(region, honor.key, shownValue, slot)
+
+  const derivedLevel = liveMaster ? levelForCount(value, honor.levels) : value
+  const level = liveMaster && !sync ? badge : derivedLevel
+  const badgeLevel = liveMaster && !sync ? badge : undefined
+  const targetUrl = honorImageUrl(region, honor.key, value, slot, badgeLevel)
+  const [shownUrl, setShownUrl] = useState(targetUrl)
+  const url = shownUrl
   const adjustable = liveMaster || honor.levels > 1
 
   useEffect(() => {
-    const timer = setTimeout(() => setShownValue(value), PREVIEW_DELAY)
-    return () => clearTimeout(timer)
+    setCountText(String(value))
   }, [value])
 
-  const change = (next: number) => setValue(Math.min(Math.max(next, min), max))
-  const ready = shownValue === value && loaded === url && failed !== url
+  useEffect(() => {
+    const timer = setTimeout(() => setShownUrl(targetUrl), PREVIEW_DELAY)
+    return () => clearTimeout(timer)
+  }, [targetUrl])
+
+  const change = (next: number) =>
+    setValue(Math.min(Math.max(next, minValue), maxValue))
+  const changeBadge = (next: number) =>
+    setBadge(Math.min(Math.max(next, 1), honor.levels))
+  const commitCount = () => {
+    const parsed = Number.parseInt(countText, 10)
+    change(Number.isNaN(parsed) ? value : parsed)
+  }
+  const ready = shownUrl === targetUrl && loaded === url && failed !== url
 
   return (
     <div className='grid gap-4'>
@@ -378,49 +411,138 @@ function HonorEditor({
           <Loader2 className='absolute size-6 animate-spin text-muted-foreground' />
         )}
       </div>
-      {adjustable && (
-        <div className='grid gap-2'>
-          <div className='flex items-center justify-between'>
-            <span>{liveMaster ? 'Clears' : 'Level'}</span>
-            <span className='tabular-nums'>
-              {liveMaster ? value : `${value} / ${honor.levels}`}
-            </span>
+      {adjustable &&
+        (liveMaster ? (
+          <div className='grid gap-3'>
+            <div className='grid gap-2'>
+              <span>Clears</span>
+              <div className='flex items-center gap-2'>
+                <Button
+                  variant='outline'
+                  size='icon-sm'
+                  aria-label='Fewer clears'
+                  disabled={value <= minValue}
+                  onClick={() => change(value - 1)}
+                >
+                  <Minus />
+                </Button>
+                <Input
+                  aria-label='Clears'
+                  inputMode='numeric'
+                  className='flex-1 text-center tabular-nums'
+                  value={countText}
+                  onChange={(event) =>
+                    setCountText(event.target.value.replace(/[^0-9]/g, ''))
+                  }
+                  onBlur={commitCount}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') commitCount()
+                  }}
+                />
+                <Button
+                  variant='outline'
+                  size='icon-sm'
+                  aria-label='More clears'
+                  disabled={value >= maxValue}
+                  onClick={() => change(value + 1)}
+                >
+                  <Plus />
+                </Button>
+              </div>
+            </div>
+            <label className='flex items-center gap-2 text-sm'>
+              <Checkbox
+                checked={sync}
+                onCheckedChange={(checked) => {
+                  const next = checked === true
+                  if (!next) setBadge(derivedLevel)
+                  setSync(next)
+                }}
+              />
+              <span>Sync level to clears</span>
+            </label>
+            <div className='grid gap-2'>
+              <div className='flex items-center justify-between'>
+                <span className={cn(sync && 'text-muted-foreground')}>Level</span>
+                <span className='tabular-nums'>
+                  {level} / {honor.levels}
+                </span>
+              </div>
+              <div className='flex items-center gap-2'>
+                <Button
+                  variant='outline'
+                  size='icon-sm'
+                  aria-label='Lower level'
+                  disabled={sync || badge <= 1}
+                  onClick={() => changeBadge(badge - 1)}
+                >
+                  <Minus />
+                </Button>
+                <Slider
+                  aria-label='Level'
+                  className='flex-1'
+                  min={1}
+                  max={honor.levels}
+                  step={1}
+                  disabled={sync}
+                  value={[level]}
+                  onValueChange={([next]) => changeBadge(next)}
+                />
+                <Button
+                  variant='outline'
+                  size='icon-sm'
+                  aria-label='Raise level'
+                  disabled={sync || badge >= honor.levels}
+                  onClick={() => changeBadge(badge + 1)}
+                >
+                  <Plus />
+                </Button>
+              </div>
+            </div>
           </div>
-          <div className='flex items-center gap-2'>
-            <Button
-              variant='outline'
-              size='icon-sm'
-              aria-label={liveMaster ? 'Fewer clears' : 'Lower level'}
-              disabled={value <= min}
-              onClick={() => change(value - 1)}
-            >
-              <Minus />
-            </Button>
-            <Slider
-              aria-label={liveMaster ? 'Clears' : 'Level'}
-              className='flex-1'
-              min={min}
-              max={max}
-              step={1}
-              value={[value]}
-              onValueChange={([next]) => change(next)}
-            />
-            <Button
-              variant='outline'
-              size='icon-sm'
-              aria-label={liveMaster ? 'More clears' : 'Raise level'}
-              disabled={value >= max}
-              onClick={() => change(value + 1)}
-            >
-              <Plus />
-            </Button>
+        ) : (
+          <div className='grid gap-2'>
+            <div className='flex items-center justify-between'>
+              <span>Level</span>
+              <span className='tabular-nums'>
+                {value} / {honor.levels}
+              </span>
+            </div>
+            <div className='flex items-center gap-2'>
+              <Button
+                variant='outline'
+                size='icon-sm'
+                aria-label='Lower level'
+                disabled={value <= minValue}
+                onClick={() => change(value - 1)}
+              >
+                <Minus />
+              </Button>
+              <Slider
+                aria-label='Level'
+                className='flex-1'
+                min={minValue}
+                max={honor.levels}
+                step={1}
+                value={[value]}
+                onValueChange={([next]) => change(next)}
+              />
+              <Button
+                variant='outline'
+                size='icon-sm'
+                aria-label='Raise level'
+                disabled={value >= honor.levels}
+                onClick={() => change(value + 1)}
+              >
+                <Plus />
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        ))}
       <div className='flex justify-end'>
         <Button
           disabled={busy || !ready}
-          onClick={() => onPick({ key: honor.key, level: value, url })}
+          onClick={() => onPick({ key: honor.key, level: value, badgeLevel, url })}
         >
           {action}
         </Button>
