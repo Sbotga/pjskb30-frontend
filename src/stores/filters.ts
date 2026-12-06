@@ -37,6 +37,31 @@ const FILTER_DEFAULTS: Filters = {
 }
 const SORT_DEFAULTS: Sort = { sortKey: 'constant', sortDir: 'desc' }
 
+const DEFAULTS = { ...FILTER_DEFAULTS, ...SORT_DEFAULTS }
+type PersistKey = keyof typeof DEFAULTS
+type Persisted = Partial<Record<PersistKey, unknown>>
+
+const SERVERS_V0: readonly Region[] = ['en', 'jp']
+
+const sameRegions = (a: readonly Region[], b: readonly Region[]): boolean =>
+  a.length === b.length && a.every((region) => b.includes(region))
+
+const isDefault = (key: PersistKey, value: unknown): boolean => {
+  const fallback = DEFAULTS[key]
+  if (Array.isArray(fallback) && Array.isArray(value)) {
+    return sameRegions(fallback, value as readonly Region[])
+  }
+  return value === fallback
+}
+
+const changedOnly = (state: Persisted): Persisted => {
+  const out: Persisted = {}
+  for (const key of Object.keys(DEFAULTS) as PersistKey[]) {
+    if (key in state && !isDefault(key, state[key])) out[key] = state[key]
+  }
+  return out
+}
+
 const flip = (dir: SortDir): SortDir => (dir === 'asc' ? 'desc' : 'asc')
 const ascendsNaturally = (key: SortKey): boolean => key === 'title'
 
@@ -66,13 +91,19 @@ export const useFilters = create<FiltersState>()(
     }),
     {
       name: 'pjskb30:filters',
-      partialize: ({
-        update,
-        setSortKey,
-        toggleSortDir,
-        clearFilters,
-        ...state
-      }) => state,
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = { ...(persisted as Persisted) }
+        if (
+          version < 1 &&
+          Array.isArray(state.servers) &&
+          sameRegions(state.servers as readonly Region[], SERVERS_V0)
+        ) {
+          delete state.servers
+        }
+        return changedOnly(state) as unknown as FiltersState
+      },
+      partialize: (state) => changedOnly(state) as unknown as FiltersState,
     },
   ),
 )
