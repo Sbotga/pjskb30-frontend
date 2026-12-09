@@ -9,6 +9,7 @@ export const isClear = (value: string): value is Clear =>
 interface ClearsState {
   clears: Record<string, Clear>
   setClear: (id: string, clear: Clear | null) => void
+  replace: (clears: Record<string, Clear>) => void
   reset: () => void
 }
 
@@ -24,6 +25,7 @@ export const useClears = create<ClearsState>()(
                 Object.entries(clears).filter(([key]) => key !== id),
               ),
         })),
+      replace: (clears) => set({ clears }),
       reset: () => set({ clears: {} }),
     }),
     { name: 'pjskb30:clears', partialize: ({ clears }) => ({ clears }) },

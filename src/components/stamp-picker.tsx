@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useDeferredValue, useMemo, useState } from 'react'
 import {
+  INSERT_SERVERS,
   PickerMessage,
   SearchField,
-  INSERT_SERVERS,
   ServerSwitch,
 } from '@/components/picker-toolbar'
 import {

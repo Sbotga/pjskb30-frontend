@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { SettingsMenu } from '@/components/settings-menu'
+import { SyncButton } from '@/components/sync-button'
 import { followPageLink, PAGE_PATHS, type Page, usePage } from '@/lib/pages'
 import { cn } from '@/lib/utils'
 
@@ -33,6 +34,7 @@ export function AppHeader({ children }: { children?: ReactNode }) {
       </nav>
       <div className='ml-auto flex items-center gap-2'>
         {children}
+        <SyncButton />
         <SettingsMenu page={current} />
       </div>
     </header>

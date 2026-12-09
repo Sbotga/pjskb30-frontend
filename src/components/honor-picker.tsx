@@ -8,12 +8,12 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { SegmentedOption } from '@/components/segmented'
 import {
   PickerMessage,
   SearchField,
   ServerSwitch,
 } from '@/components/picker-toolbar'
+import type { SegmentedOption } from '@/components/segmented'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -334,7 +334,9 @@ function HonorEditor({
   const minValue = liveMaster ? (honor.min_count as number) : 1
   const maxValue = liveMaster ? LIVE_MASTER_COUNT_CAP : honor.levels
   // value is a clear count for live-master honors, otherwise the level
-  const [value, setValue] = useState(liveMaster ? (honor.max_count as number) : 1)
+  const [value, setValue] = useState(
+    liveMaster ? (honor.max_count as number) : 1,
+  )
   const [countText, setCountText] = useState(String(value))
   const [sync, setSync] = useState(true)
   const [badge, setBadge] = useState(() =>
@@ -450,8 +452,12 @@ function HonorEditor({
                 </Button>
               </div>
             </div>
-            <label className='flex items-center gap-2 text-sm'>
+            <label
+              className='flex items-center gap-2 text-sm'
+              htmlFor='honor-sync-level'
+            >
               <Checkbox
+                id='honor-sync-level'
                 checked={sync}
                 onCheckedChange={(checked) => {
                   const next = checked === true
@@ -463,7 +469,9 @@ function HonorEditor({
             </label>
             <div className='grid gap-2'>
               <div className='flex items-center justify-between'>
-                <span className={cn(sync && 'text-muted-foreground')}>Level</span>
+                <span className={cn(sync && 'text-muted-foreground')}>
+                  Level
+                </span>
                 <span className='tabular-nums'>
                   {level} / {honor.levels}
                 </span>
@@ -542,7 +550,9 @@ function HonorEditor({
       <div className='flex justify-end'>
         <Button
           disabled={busy || !ready}
-          onClick={() => onPick({ key: honor.key, level: value, badgeLevel, url })}
+          onClick={() =>
+            onPick({ key: honor.key, level: value, badgeLevel, url })
+          }
         >
           {action}
         </Button>
