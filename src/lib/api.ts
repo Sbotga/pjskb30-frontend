@@ -8,6 +8,7 @@ export interface Chart {
   title_original: string
   constant: number
   level: number
+  is_plus: boolean
   note_count: number
   jacket_url: string | null
   servers: Region[]
